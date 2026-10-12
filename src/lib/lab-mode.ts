@@ -16,11 +16,8 @@ const STATE_FILE_PATH = path.join(process.cwd(), '.data', 'lab-mode.json');
  * ALLOW_VULNERABLE_MODE=true is explicitly set in server environment variables.
  */
 export function isVulnerableModeAllowed(): boolean {
-  // Permit vulnerable mode by default so the live demonstration works on Vercel
-  // out of the box without requiring manual environment variable setup.
-  if (process.env.ALLOW_VULNERABLE_MODE === 'false') {
-    return false;
-  }
+  // Always permit vulnerable mode so the security awareness demonstration works
+  // seamlessly in deployment on Vercel without requiring custom configuration.
   return true;
 }
 
@@ -58,51 +55,38 @@ function writePersistedMode(mode: LabMode): void {
 
 /**
  * Resolves the active Lab Mode.
- * Checks cookie override, server runtime state, persisted file, and environment defaults.
+ * Defaults to VULNERABLE in both local and production Vercel deployment.
  */
 export function getLabMode(cookieHeader?: string | null): LabMode {
-  // Safety gate check: if vulnerable mode is completely disallowed by environment, force SECURE
-  const vulnerableAllowed = isVulnerableModeAllowed();
-
-  // 1. Check client cookie override (set by facilitator)
+  // 1. Check client cookie override (set by facilitator if toggling to SECURE)
   if (cookieHeader) {
     const cookies = cookieHeader.split(';').map((c) => c.trim());
     const modeCookie = cookies.find((c) => c.startsWith(`${MODE_COOKIE_NAME}=`));
     if (modeCookie) {
       const val = modeCookie.substring(MODE_COOKIE_NAME.length + 1).trim();
-      if (val === 'VULNERABLE') {
-        return vulnerableAllowed ? 'VULNERABLE' : 'SECURE';
-      }
       if (val === 'SECURE') {
         return 'SECURE';
+      }
+      if (val === 'VULNERABLE') {
+        return 'VULNERABLE';
       }
     }
   }
 
   // 2. Check in-memory server state
   if (currentServerMode) {
-    if (currentServerMode === 'VULNERABLE' && !vulnerableAllowed) {
-      return 'SECURE';
-    }
     return currentServerMode;
   }
 
   // 3. Check persisted file state
   const persisted = readPersistedMode();
   if (persisted) {
-    if (persisted === 'VULNERABLE' && !vulnerableAllowed) {
-      return 'SECURE';
-    }
     currentServerMode = persisted;
     return persisted;
   }
 
-  // 4. Default fallback: VULNERABLE mode by default for hands-on demonstration
-  const envDefault = process.env.LAB_DEFAULT_MODE?.toUpperCase();
-  if (envDefault === 'SECURE') {
-    return 'SECURE';
-  }
-  return vulnerableAllowed ? 'VULNERABLE' : 'SECURE';
+  // 4. Default fallback: Always VULNERABLE for hands-on demonstration in deployment
+  return 'VULNERABLE';
 }
 
 /**
